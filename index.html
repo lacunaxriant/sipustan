@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SiPusTan — Sistem Perpustakaan Rutan</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ======================== NAVBAR ======================== -->
+<nav class="navbar navbar-expand-lg sticky-top" id="mainNavbar">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+      <div class="brand-icon"><i class="bi bi-book-half"></i></div>
+      <div>
+        <span class="brand-title">SiPusTan</span>
+        <span class="brand-sub d-block">Sistem Perpustakaan Rutan</span>
+      </div>
+    </a>
+    <div class="d-flex align-items-center gap-2 ms-auto">
+      <!-- Dark mode toggle -->
+      <button class="btn btn-icon" id="darkModeToggle" title="Toggle Dark Mode">
+        <i class="bi bi-moon-stars-fill" id="darkModeIcon"></i>
+      </button>
+      <!-- Notif overdue -->
+      <button class="btn btn-icon position-relative" id="notifBtn" title="Notifikasi keterlambatan">
+        <i class="bi bi-bell-fill"></i>
+        <span class="badge-dot" id="notifDot" style="display:none"></span>
+      </button>
+      <!-- Reset data -->
+      <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalReset">
+        <i class="bi bi-trash3"></i> Reset
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ======================== SIDEBAR + CONTENT ======================== -->
+<div class="d-flex" id="appWrapper">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <nav class="sidebar-nav">
+      <button class="sidebar-item active" data-page="dashboard">
+        <i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span>
+      </button>
+      <button class="sidebar-item" data-page="buku">
+        <i class="bi bi-journals"></i><span>Data Buku</span>
+      </button>
+      <button class="sidebar-item" data-page="peminjaman">
+        <i class="bi bi-arrow-right-circle-fill"></i><span>Peminjaman</span>
+      </button>
+      <button class="sidebar-item" data-page="riwayat">
+        <i class="bi bi-clock-history"></i><span>Riwayat</span>
+      </button>
+      <button class="sidebar-item" data-page="export">
+        <i class="bi bi-download"></i><span>Export Data</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content" id="mainContent">
+
+    <!-- ===== ALERT GLOBAL ===== -->
+    <div id="alertContainer" class="alert-container"></div>
+
+    <!-- ===== PAGE: DASHBOARD ===== -->
+    <section id="page-dashboard" class="page active">
+      <div class="page-header">
+        <h2 class="page-title">Dashboard</h2>
+        <p class="page-sub" id="todayDate"></p>
+      </div>
+
+      <!-- Stat cards -->
+      <div class="row g-4 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="stat-card stat-blue">
+            <div class="stat-icon"><i class="bi bi-arrow-right-circle"></i></div>
+            <div class="stat-info">
+              <div class="stat-number" id="statDipinjamHariIni">0</div>
+              <div class="stat-label">Dipinjam Hari Ini</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="stat-card stat-orange">
+            <div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
+            <div class="stat-info">
+              <div class="stat-number" id="statBelumKembali">0</div>
+              <div class="stat-label">Belum Dikembalikan</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="stat-card stat-red">
+            <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="stat-info">
+              <div class="stat-number" id="statTerlambat">0</div>
+              <div class="stat-label">Terlambat</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="stat-card stat-green">
+            <div class="stat-icon"><i class="bi bi-bar-chart-fill"></i></div>
+            <div class="stat-info">
+              <div class="stat-number" id="statTotalBulan">0</div>
+              <div class="stat-label">Total Transaksi Bulan Ini</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent activity -->
+      <div class="card-rutan mb-4">
+        <div class="card-rutan-header">
+          <i class="bi bi-activity"></i> Aktivitas Terbaru
+        </div>
+        <div class="card-rutan-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" id="tblRecentActivity">
+              <thead>
+                <tr>
+                  <th>Nama WBP</th>
+                  <th>No. Registrasi</th>
+                  <th>Buku</th>
+                  <th>Tgl Pinjam</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRecent">
+                <tr><td colspan="5" class="text-center text-muted py-4">Belum ada data</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overdue alert box -->
+      <div id="overdueAlertBox" class="overdue-box" style="display:none">
+        <div class="overdue-title"><i class="bi bi-exclamation-triangle-fill"></i> Buku Melewati Jatuh Tempo</div>
+        <ul id="overdueList" class="mb-0 ps-3"></ul>
+      </div>
+    </section>
+
+    <!-- ===== PAGE: DATA BUKU ===== -->
+    <section id="page-buku" class="page">
+      <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+          <h2 class="page-title">Data Buku</h2>
+          <p class="page-sub">Kelola koleksi buku perpustakaan</p>
+        </div>
+        <button class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#modalBuku" onclick="resetFormBuku()">
+          <i class="bi bi-plus-lg"></i> Tambah Buku
+        </button>
+      </div>
+
+      <!-- Search -->
+      <div class="card-rutan mb-4">
+        <div class="card-rutan-body">
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <div class="input-search-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" class="form-control input-search" id="searchBuku" placeholder="Cari judul, penulis, atau kode buku..." oninput="renderTabelBuku()"/>
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <select class="form-select input-custom" id="filterKategoriBuku" onchange="renderTabelBuku()">
+                <option value="">Semua Kategori</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-rutan">
+        <div class="card-rutan-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover sortable-table mb-0" id="tblBuku">
+              <thead>
+                <tr>
+                  <th class="sortable" data-col="kodeBuku" data-table="buku">Kode Buku <i class="bi bi-arrow-down-up sort-icon"></i></th>
+                  <th class="sortable" data-col="judul" data-table="buku">Judul <i class="bi bi-arrow-down-up sort-icon"></i></th>
+                  <th class="sortable" data-col="penulis" data-table="buku">Penulis <i class="bi bi-arrow-down-up sort-icon"></i></th>
+                  <th class="sortable" data-col="kategori" data-table="buku">Kategori <i class="bi bi-arrow-down-up sort-icon"></i></th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyBuku">
+                <tr><td colspan="6" class="text-center text-muted py-4">Belum ada data buku</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PAGE: PEMINJAMAN ===== -->
+    <section id="page-peminjaman" class="page">
+      <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+          <h2 class="page-title">Data Peminjaman</h2>
+          <p class="page-sub">Catat peminjaman buku WBP</p>
+        </div>
+        <button class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#modalPeminjaman" onclick="resetFormPeminjaman()">
+          <i class="bi bi-plus-lg"></i> Catat Peminjaman
+        </button>
+      </div>
+
+      <!-- Filter & search -->
+      <div class="card-rutan mb-4">
+        <div class="card-rutan-body">
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <div class="input-search-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" class="form-control input-search" id="searchPeminjaman" placeholder="Cari nama WBP atau nomor registrasi..." oninput="renderTabelPeminjaman()"/>
+              </div>
+            </div>
+            <div class="col-12 col-md-3">
+              <select class="form-select input-custom" id="filterStatusPeminjaman" onchange="renderTabelPeminjaman()">
+                <option value="">Semua Status</option>
+                <option value="dipinjam">Dipinjam</option>
+                <option value="selesai">Selesai</option>
+                <option value="terlambat">Terlambat</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-rutan">
+        <div class="card-rutan-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0 sortable-table">
+              <thead>
+                <tr>
+                  <th class="sortable" data-col="namaWBP" data-table="peminjaman">Nama WBP <i class="bi bi-arrow-down-up sort-icon"></i></th>
+                  <th>No. Reg</th>
+                  <th class="sortable" data-col="judulBuku" data-table="peminjaman">Buku <i class="bi bi-arrow-down-up sort-icon"></i></th>
+                  <th class="sortable" data-col="tglPinjam" data-table="peminjaman">Tgl Pinjam <i class="bi bi-arrow-down-up sort-icon"></i></th>
+                  <th>Jatuh Tempo</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyPeminjaman">
+                <tr><td colspan="7" class="text-center text-muted py-4">Belum ada data peminjaman</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PAGE: RIWAYAT ===== -->
+    <section id="page-riwayat" class="page">
+      <div class="page-header">
+        <h2 class="page-title">Riwayat Transaksi</h2>
+        <p class="page-sub">Semua rekap peminjaman & pengembalian</p>
+      </div>
+
+      <!-- Filter -->
+      <div class="card-rutan mb-4">
+        <div class="card-rutan-body">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+              <label class="form-label label-custom">Filter Periode</label>
+              <select class="form-select input-custom" id="filterPeriodeRiwayat" onchange="renderTabelRiwayat()">
+                <option value="semua">Semua Data</option>
+                <option value="minggu">Minggu Ini</option>
+                <option value="bulan">Bulan Ini</option>
+                <option value="bulanLalu">Bulan Lalu</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label label-custom">Filter Status</label>
+              <select class="form-select input-custom" id="filterStatusRiwayat" onchange="renderTabelRiwayat()">
+                <option value="">Semua Status</option>
+                <option value="dipinjam">Dipinjam</option>
+                <option value="selesai">Selesai</option>
+                <option value="terlambat">Terlambat</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-4">
+              <div class="input-search-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" class="form-control input-search" id="searchRiwayat" placeholder="Cari..." oninput="renderTabelRiwayat()"/>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-rutan">
+        <div class="card-rutan-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0 sortable-table">
+              <thead>
+                <tr>
+                  <th>Nama WBP</th>
+                  <th>No. Reg</th>
+                  <th>Buku</th>
+                  <th>Tgl Pinjam</th>
+                  <th>Jatuh Tempo</th>
+                  <th>Tgl Kembali</th>
+                  <th>Keterlambatan</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRiwayat">
+                <tr><td colspan="8" class="text-center text-muted py-4">Belum ada data</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PAGE: EXPORT ===== -->
+    <section id="page-export" class="page">
+      <div class="page-header">
+        <h2 class="page-title">Export Data</h2>
+        <p class="page-sub">Unduh data dalam format Excel atau CSV</p>
+      </div>
+
+      <div class="row g-4">
+        <!-- Export Transaksi -->
+        <div class="col-12 col-lg-6">
+          <div class="card-rutan h-100">
+            <div class="card-rutan-header"><i class="bi bi-file-earmark-spreadsheet"></i> Export Data Peminjaman</div>
+            <div class="card-rutan-body">
+              <p class="text-muted small mb-4">Download rekap semua data peminjaman & pengembalian berdasarkan periode yang dipilih.</p>
+              <div class="mb-3">
+                <label class="form-label label-custom">Pilih Periode</label>
+                <select class="form-select input-custom" id="exportPeriode">
+                  <option value="minggu">Minggu Ini</option>
+                  <option value="bulan" selected>Bulan Ini</option>
+                  <option value="bulanLalu">Bulan Lalu</option>
+                  <option value="semua">Semua Data</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label label-custom">Format File</label>
+                <select class="form-select input-custom" id="exportFormat">
+                  <option value="xlsx">Excel (.xlsx)</option>
+                  <option value="csv">CSV (.csv)</option>
+                </select>
+              </div>
+              <button class="btn btn-primary-custom w-100" onclick="exportData()">
+                <i class="bi bi-cloud-download"></i> Download Data Peminjaman
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export Buku -->
+        <div class="col-12 col-lg-6">
+          <div class="card-rutan h-100">
+            <div class="card-rutan-header"><i class="bi bi-journals"></i> Export Data Buku</div>
+            <div class="card-rutan-body">
+              <p class="text-muted small mb-4">Download daftar seluruh koleksi buku yang tersedia di perpustakaan.</p>
+              <div class="mb-3">
+                <label class="form-label label-custom">Format File</label>
+                <select class="form-select input-custom" id="exportFormatBuku">
+                  <option value="xlsx">Excel (.xlsx)</option>
+                  <option value="csv">CSV (.csv)</option>
+                </select>
+              </div>
+              <button class="btn btn-success-custom w-100 mt-4" onclick="exportDataBuku()">
+                <i class="bi bi-cloud-download"></i> Download Data Buku
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div><!-- end appWrapper -->
+
+
+<!-- ===================== MODAL: TAMBAH/EDIT BUKU ===================== -->
+<div class="modal fade" id="modalBuku" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-custom">
+      <div class="modal-header modal-custom-header">
+        <h5 class="modal-title"><i class="bi bi-book-half me-2"></i><span id="modalBukuTitle">Tambah Buku</span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="bukuId"/>
+        <div class="mb-3">
+          <label class="form-label label-custom">Kode Buku <span class="text-danger">*</span></label>
+          <input type="text" class="form-control input-custom" id="bukuKode" placeholder="Contoh: BK-001" required/>
+          <div class="invalid-feedback">Kode buku wajib diisi.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label label-custom">Judul Buku <span class="text-danger">*</span></label>
+          <input type="text" class="form-control input-custom" id="bukuJudul" placeholder="Masukkan judul buku" required/>
+          <div class="invalid-feedback">Judul buku wajib diisi.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label label-custom">Penulis <span class="text-danger">*</span></label>
+          <input type="text" class="form-control input-custom" id="bukuPenulis" placeholder="Nama penulis" required/>
+          <div class="invalid-feedback">Penulis wajib diisi.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label label-custom">Kategori <span class="text-danger">*</span></label>
+          <input type="text" class="form-control input-custom" id="bukuKategori" placeholder="Contoh: Agama, Hukum, Motivasi..." required list="kategoriList"/>
+          <datalist id="kategoriList">
+            <option value="Agama"></option>
+            <option value="Hukum"></option>
+            <option value="Motivasi"></option>
+            <option value="Fiksi"></option>
+            <option value="Pendidikan"></option>
+            <option value="Kesehatan"></option>
+            <option value="Keterampilan"></option>
+          </datalist>
+          <div class="invalid-feedback">Kategori wajib diisi.</div>
+        </div>
+      </div>
+      <div class="modal-footer modal-custom-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-primary-custom" onclick="simpanBuku()">
+          <i class="bi bi-save"></i> Simpan Buku
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: PEMINJAMAN ===================== -->
+<div class="modal fade" id="modalPeminjaman" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content modal-custom">
+      <div class="modal-header modal-custom-header">
+        <h5 class="modal-title"><i class="bi bi-arrow-right-circle me-2"></i>Catat Peminjaman Buku</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label label-custom">Nama WBP <span class="text-danger">*</span></label>
+            <input type="text" class="form-control input-custom" id="pinjamNama" placeholder="Nama lengkap WBP" required/>
+            <div class="invalid-feedback">Nama WBP wajib diisi.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label label-custom">Nomor Registrasi <span class="text-danger">*</span></label>
+            <input type="text" class="form-control input-custom" id="pinjamNoReg" placeholder="Contoh: REG-2024-001" required/>
+            <div class="invalid-feedback">Nomor registrasi wajib diisi.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label label-custom">Pilih Buku <span class="text-danger">*</span></label>
+            <select class="form-select input-custom" id="pinjamBuku" required>
+              <option value="">-- Pilih Buku --</option>
+            </select>
+            <div class="invalid-feedback">Pilih buku yang akan dipinjam.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label label-custom">Tanggal Pinjam</label>
+            <input type="date" class="form-control input-custom" id="pinjamTglPinjam" readonly/>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label label-custom">Lama Peminjaman (hari) <span class="text-danger">*</span></label>
+            <input type="number" class="form-control input-custom" id="pinjamLama" min="1" max="30" value="7" oninput="hitungJatuhTempo()" required/>
+            <div class="invalid-feedback">Masukkan lama peminjaman (1–30 hari).</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label label-custom">Tanggal Jatuh Tempo</label>
+            <input type="date" class="form-control input-custom" id="pinjamJatuhTempo" readonly/>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer modal-custom-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-primary-custom" onclick="simpanPeminjaman()">
+          <i class="bi bi-save"></i> Simpan Peminjaman
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: DETAIL PEMINJAMAN ===================== -->
+<div class="modal fade" id="modalDetail" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-custom">
+      <div class="modal-header modal-custom-header">
+        <h5 class="modal-title"><i class="bi bi-info-circle me-2"></i>Detail Peminjaman</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="modalDetailBody">
+        <!-- filled by JS -->
+      </div>
+      <div class="modal-footer modal-custom-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: KONFIRMASI KEMBALIKAN ===================== -->
+<div class="modal fade" id="modalKembalikan" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-custom">
+      <div class="modal-header modal-custom-header">
+        <h5 class="modal-title"><i class="bi bi-arrow-left-circle me-2"></i>Konfirmasi Pengembalian</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-3">Konfirmasi pengembalian buku untuk:</p>
+        <div id="kembalikanInfo" class="info-box mb-3"></div>
+        <div class="mb-3">
+          <label class="form-label label-custom">Tanggal Pengembalian</label>
+          <input type="date" class="form-control input-custom" id="kembalikanTgl"/>
+        </div>
+        <div id="kembalikanKeterlambatan" class="alert alert-warning" style="display:none"></div>
+      </div>
+      <div class="modal-footer modal-custom-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-success-custom" onclick="konfirmasiKembalikan()">
+          <i class="bi bi-check-circle"></i> Konfirmasi Kembali
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: RESET DATA ===================== -->
+<div class="modal fade" id="modalReset" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-custom">
+      <div class="modal-header modal-custom-header border-danger">
+        <h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle me-2"></i>Reset Semua Data</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-danger">
+          <strong>Peringatan!</strong> Tindakan ini akan menghapus <strong>seluruh data</strong> (buku & peminjaman) secara permanen. Data tidak dapat dipulihkan.
+        </div>
+        <p>Ketik <code>HAPUS</code> untuk konfirmasi:</p>
+        <input type="text" class="form-control input-custom" id="resetKonfirm" placeholder="Ketik HAPUS"/>
+      </div>
+      <div class="modal-footer modal-custom-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-danger" onclick="resetData()">
+          <i class="bi bi-trash3"></i> Hapus Semua Data
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: NOTIFIKASI ===================== -->
+<div class="modal fade" id="modalNotif" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-custom">
+      <div class="modal-header modal-custom-header">
+        <h5 class="modal-title"><i class="bi bi-bell me-2"></i>Notifikasi Keterlambatan</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="modalNotifBody"></div>
+      <div class="modal-footer modal-custom-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- App Script -->
+<script src="script.js"></script>
+</body>
+</html>
